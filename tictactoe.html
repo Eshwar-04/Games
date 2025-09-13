@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic-Tac-Toe Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* Custom styles for the game board container */
+        .game-board-container {
+            display: grid;
+            border: 2px solid #3b82f6; /* Tailwind blue-500 */
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            max-width: fit-content;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .game-cell {
+            width: 80px; /* Increased cell size for better X-O visibility */
+            height: 80px; /* Increased cell size for better X-O visibility */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #ffffff;
+            border: 1px solid #e5e7eb; /* Tailwind gray-200 */
+            font-size: 3rem; /* Larger font size for X/O */
+            font-weight: 700; /* Bolder font weight */
+            cursor: pointer;
+            transition: background-color 0.2s ease-in-out;
+            user-select: none; /* Prevent text selection */
+        }
+
+        .game-cell:hover {
+            background-color: #f3f4f6; /* Tailwind gray-100 */
+        }
+
+        .game-cell.filled {
+            cursor: not-allowed;
+            background-color: #e0e7ff; /* Tailwind indigo-100 */
+        }
+
+        .game-cell.x-char {
+            color: #ef4444; /* Tailwind red-500 for X */
+        }
+
+        .game-cell.o-char {
+            color: #22c55e; /* Tailwind green-500 for O */
+        }
+
+        .game-cell.highlight-win { /* Renamed from highlight-sos */
+            background-color: #fde68a !important; /* Tailwind yellow-200 */
+            animation: win-flash 0.5s infinite alternate;
+        }
+
+        @keyframes win-flash { /* Renamed from sos-flash */
+            from {
+                background-color: #fde68a;
+            }
+            to {
+                background-color: #fcd34d; /* Tailwind yellow-400 */
+            }
+        }
+
+        .player-turn-indicator.player-x {
+            color: #ef4444; /* Red for Player X */
+        }
+
+        .player-turn-indicator.player-o {
+            color: #22c55e; /* Green for Player O */
+        }
+
+        /* Removed radio button styling as they are no longer used */
+
+        /* Ensure responsive board scaling */
+        @media (max-width: 768px) {
+            .game-cell {
+                width: 60px; /* Adjusted for smaller screens */
+                height: 60px;
+                font-size: 2rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .game-cell {
+                width: 50px; /* Adjusted for very small screens */
+                height: 50px;
+                font-size: 1.8rem;
+            }
+            .game-board-container {
+                /* No specific padding needed due to max-width: fit-content */
+            }
+            .game-header, .game-controls, .game-messages {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-4">
+    <div class="flex flex-col items-center justify-center p-4 bg-white rounded-xl shadow-lg max-w-lg mx-auto">
+        <h1 class="text-4xl font-extrabold text-blue-600 mb-6 tracking-tight">Tic-Tac-Toe Game</h1>
+
+        <!-- Removed player score display as it's not applicable for X-O -->
+        <div class="text-center mb-6">
+            <span class="text-gray-700 text-lg">Current Turn: </span>
+            <span id="current-player" class="player-turn-indicator text-2xl font-bold">Player X</span>
+        </div>
+
+        <!-- Removed letter choice radio buttons -->
+
+        <!-- Input for board size remains, defaulting to 3 for Tic-Tac-Toe -->
+        <div class="flex items-center space-x-4 mb-6">
+            <label for="board-size" class="text-lg font-medium text-gray-800">Board Size (N x N):</label>
+            <input type="number" id="board-size" min="3" max="15" value="3"
+                   class="w-24 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-center text-lg">
+            <button id="start-game-button" class="px-5 py-2 bg-green-600 text-white font-semibold rounded-lg shadow-md hover:bg-green-700 transition duration-300 ease-in-out transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-green-300">
+                Start New Game
+            </button>
+        </div>
+
+        <div id="game-board" class="game-board-container mb-6">
+            <!-- Game board will be rendered here by JavaScript -->
+        </div>
+
+        <p id="game-message" class="text-lg text-gray-700 font-medium h-8 mb-4 text-center"></p>
+
+        <button id="reset-button" class="px-8 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 transition duration-300 ease-in-out transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-blue-300">
+            Reset Current Game
+        </button>
+    </div>
+
+    <script>
+        // Global variables for the game state
+        let board;
+        let N = 3; // Default board size for Tic-Tac-Toe
+        let currentPlayer = 1; // 1 for Player X, 2 for Player O
+        let gameActive = true; // True if the game is ongoing
+        let totalMoves = 0; // Tracks number of moves made
+        let maxMoves = N * N; // Max moves possible before board is full
+
+        // DOM element references
+        const gameBoardElement = document.getElementById('game-board');
+        const currentPlayerElement = document.getElementById('current-player');
+        const resetButton = document.getElementById('reset-button');
+        const gameMessageElement = document.getElementById('game-message');
+        const boardSizeInput = document.getElementById('board-size');
+        const startGameButton = document.getElementById('start-game-button');
+
+        /**
+         * Initializes the game state and UI based on the current N value.
+         */
+        function initGame() {
+            board = Array(N).fill(null).map(() => Array(N).fill(''));
+            currentPlayer = 1;
+            gameActive = true;
+            totalMoves = 0;
+            maxMoves = N * N; // Recalculate maxMoves based on new N
+
+            // Reset UI elements
+            gameMessageElement.textContent = '';
+            boardSizeInput.value = N; // Set the input value to current N
+
+            updateTurnDisplay();
+            createBoard(); // Re-render the board
+        }
+
+        /**
+         * Dynamically creates the HTML game board based on the N value.
+         */
+        function createBoard() {
+            gameBoardElement.innerHTML = ''; // Clear existing board
+            // Set CSS grid columns for the game-board-container
+            gameBoardElement.style.gridTemplateColumns = `repeat(${N}, 1fr)`;
+            // Set a maximum width for the board based on cell size and N
+            gameBoardElement.style.maxWidth = `${N * 80}px`; /* 80px per cell base for X-O */
+
+
+            for (let r = 0; r < N; r++) {
+                for (let c = 0; c < N; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('game-cell');
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.addEventListener('click', () => handleCellClick(r, c));
+                    gameBoardElement.appendChild(cell);
+                }
+            }
+        }
+
+        /**
+         * Handles a click event on a game cell.
+         * @param {number} row - The row index of the clicked cell.
+         * @param {number} col - The column index of the clicked cell.
+         */
+        function handleCellClick(row, col) {
+            if (!gameActive || board[row][col] !== '') {
+                // If game is not active or cell is already filled, do nothing
+                return;
+            }
+
+            // Determine which letter to place based on current player
+            const letterToPlace = (currentPlayer === 1) ? 'X' : 'O';
+            placeLetter(row, col, letterToPlace);
+            totalMoves++;
+
+            // Check for a win
+            if (checkWin(row, col, letterToPlace)) {
+                endGame(); // Winner message is set within checkWin
+                return; // Game over, stop further execution
+            }
+
+            // Check for a draw (if no win and board is full)
+            if (totalMoves === maxMoves) {
+                endGame(); // It's a draw
+                return;
+            }
+
+            // If no win and not a draw, switch turns
+            switchTurn();
+        }
+
+        /**
+         * Places a letter ('X' or 'O') on the board and updates the UI.
+         * @param {number} row - The row index.
+         * @param {number} col - The column index.
+         * @param {string} letter - The letter to place ('X' or 'O').
+         */
+        function placeLetter(row, col, letter) {
+            board[row][col] = letter; // Update internal board state
+            const cell = gameBoardElement.children[row * N + col]; // Get the corresponding DOM cell
+            cell.textContent = letter; // Update cell text
+            cell.classList.add('filled'); // Mark as filled
+            if (letter === 'X') {
+                cell.classList.add('x-char');
+            } else { // It's 'O'
+                cell.classList.add('o-char');
+            }
+        }
+
+        /**
+         * Checks for a win condition (3 in a row/col/diag) after placing a letter.
+         * @param {number} r - Row index of the last placed letter.
+         * @param {number} c - Column index of the last placed letter.
+         * @param {string} letter - The letter placed ('X' or 'O').
+         * @returns {boolean} - True if a win is found, false otherwise.
+         */
+        function checkWin(r, c, letter) {
+            const winLength = 3; // For Tic-Tac-Toe, we need 3 in a row
+
+            // Helper to check a line for 'winLength' consecutive symbols
+            const checkLine = (cells) => {
+                let count = 0;
+                let winningCells = [];
+                for (const [currR, currC] of cells) {
+                    if (board[currR][currC] === letter) {
+                        count++;
+                        winningCells.push([currR, currC]);
+                    } else {
+                        count = 0;
+                        winningCells = [];
+                    }
+                    if (count === winLength) {
+                        return winningCells; // Return the winning cells
+                    }
+                }
+                return null;
+            };
+
+            let winningLine = null;
+
+            // Check Row
+            let rowCells = [];
+            for (let col = 0; col < N; col++) rowCells.push([r, col]);
+            winningLine = checkLine(rowCells);
+            if (winningLine) {
+                highlightWinningLine(winningLine, letter);
+                return true;
+            }
+
+            // Check Column
+            let colCells = [];
+            for (let row = 0; row < N; row++) colCells.push([row, c]);
+            winningLine = checkLine(colCells);
+            if (winningLine) {
+                highlightWinningLine(winningLine, letter);
+                return true;
+            }
+
+            // Check Diagonal (top-left to bottom-right)
+            let diag1Cells = [];
+            let startRow1 = r - Math.min(r, c);
+            let startCol1 = c - Math.min(r, c);
+            for (let i = 0; i < N; i++) {
+                const currR = startRow1 + i;
+                const currC = startCol1 + i;
+                if (isValid(currR, currC)) {
+                    diag1Cells.push([currR, currC]);
+                }
+            }
+            winningLine = checkLine(diag1Cells);
+            if (winningLine) {
+                highlightWinningLine(winningLine, letter);
+                return true;
+            }
+
+            // Check Diagonal (top-right to bottom-left)
+            let diag2Cells = [];
+            let startRow2 = r - Math.min(r, N - 1 - c);
+            let startCol2 = c + Math.min(r, N - 1 - c);
+            for (let i = 0; i < N; i++) {
+                const currR = startRow2 + i;
+                const currC = startCol2 - i;
+                if (isValid(currR, currC)) {
+                    diag2Cells.push([currR, currC]);
+                }
+            }
+            winningLine = checkLine(diag2Cells);
+            if (winningLine) {
+                highlightWinningLine(winningLine, letter);
+                return true;
+            }
+
+            return false;
+        }
+
+        /**
+         * Helper function to check if coordinates are within board bounds.
+         * @param {number} r - Row index.
+         * @param {number} c - Column index.
+         * @returns {boolean} - True if valid, false otherwise.
+         */
+        function isValid(r, c) {
+            return r >= 0 && r < N && c >= 0 && c < N;
+        }
+
+        /**
+         * Highlights the winning line and displays the winner message.
+         * @param {Array<Array<number>>} cells - An array of [row, col] coordinates of the winning cells.
+         * @param {string} winnerLetter - The letter of the winning player ('X' or 'O').
+         */
+        function highlightWinningLine(cells, winnerLetter) {
+            gameMessageElement.textContent = `Player ${winnerLetter} wins!`;
+
+            cells.forEach(([r, c]) => {
+                const cell = gameBoardElement.children[r * N + c];
+                cell.classList.add('highlight-win'); // Apply highlight class
+            });
+        }
+
+
+        /**
+         * Switches the current player's turn.
+         */
+        function switchTurn() {
+            currentPlayer = currentPlayer === 1 ? 2 : 1;
+            updateTurnDisplay();
+        }
+
+        /**
+         * Updates the current player turn display in the UI.
+         */
+        function updateTurnDisplay() {
+            const playerChar = (currentPlayer === 1) ? 'X' : 'O';
+            currentPlayerElement.textContent = `Player ${playerChar}`;
+            if (currentPlayer === 1) {
+                currentPlayerElement.classList.remove('player-o');
+                currentPlayerElement.classList.add('player-x');
+            } else {
+                currentPlayerElement.classList.remove('player-x');
+                currentPlayerElement.classList.add('player-o');
+            }
+        }
+
+        /**
+         * Ends the game and displays the winner or a draw message.
+         * This function is now only called if `checkWin` or `isBoardFull` determines the game is over.
+         */
+        function endGame() {
+            gameActive = false;
+            // If gameMessageElement already has a win message, it means a player won.
+            // Otherwise, it's a draw.
+            if (!gameMessageElement.textContent.includes("wins!")) {
+                gameMessageElement.textContent = "It's a draw!";
+            }
+        }
+
+        /**
+         * Resets the game to its initial state.
+         */
+        function resetGame() {
+            initGame();
+        }
+
+        /**
+         * Starts a new game with the user-defined board size.
+         */
+        function startNewGameFromInput() {
+            const newN = parseInt(boardSizeInput.value);
+            if (newN >= 3 && newN <= 15) { // Enforce min/max for board size
+                N = newN;
+                initGame();
+            } else {
+                gameMessageElement.textContent = "Board size must be between 3 and 15!";
+                setTimeout(() => gameMessageElement.textContent = '', 2000);
+            }
+        }
+
+        // Event Listeners
+        resetButton.addEventListener('click', resetGame);
+        startGameButton.addEventListener('click', startNewGameFromInput);
+
+        // Initialize the game when the window loads
+        window.onload = initGame;
+    </script>
+</body>
+</html>

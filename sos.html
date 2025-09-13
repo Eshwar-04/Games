@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SOS Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f2f5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* Custom styles for the game board container */
+        .game-board-container {
+            display: grid; /* This was the missing part - moved from .game-board */
+            border: 2px solid #3b82f6; /* Tailwind blue-500 */
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            /* Add max-width to constrain the board and ensure responsiveness */
+            max-width: fit-content; /* Allow board to size based on cells */
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .game-cell {
+            width: 40px; /* Fixed width for cells */
+            height: 40px; /* Fixed height for cells */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background-color: #ffffff;
+            border: 1px solid #e5e7eb; /* Tailwind gray-200 */
+            font-size: 1.5rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.2s ease-in-out;
+            user-select: none; /* Prevent text selection */
+        }
+
+        .game-cell:hover {
+            background-color: #f3f4f6; /* Tailwind gray-100 */
+        }
+
+        .game-cell.filled {
+            cursor: not-allowed;
+            background-color: #e0e7ff; /* Tailwind indigo-100 */
+        }
+
+        .game-cell.s-char {
+            color: #ef4444; /* Tailwind red-500 */
+        }
+
+        .game-cell.o-char {
+            color: #22c55e; /* Tailwind green-500 */
+        }
+
+        .game-cell.highlight-sos {
+            background-color: #fde68a !important; /* Tailwind yellow-200 */
+            animation: sos-flash 0.5s infinite alternate;
+        }
+
+        @keyframes sos-flash {
+            from {
+                background-color: #fde68a;
+            }
+            to {
+                background-color: #fcd34d; /* Tailwind yellow-400 */
+            }
+        }
+
+        .player-turn-indicator.player1 {
+            color: #ef4444; /* Red for Player 1 */
+        }
+
+        .player-turn-indicator.player2 {
+            color: #22c55e; /* Green for Player 2 */
+        }
+
+        /* Radio button custom styling */
+        input[type="radio"] {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 2px solid #a0aec0;
+            border-radius: 50%;
+            cursor: pointer;
+            outline: none;
+            transition: border-color 0.2s, background-color 0.2s;
+            position: relative;
+        }
+
+        input[type="radio"]:checked {
+            border-color: #3b82f6; /* Blue for checked */
+            background-color: #3b82f6;
+        }
+
+        input[type="radio"]:checked::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 8px;
+            height: 8px;
+            background: #ffffff;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+        }
+
+        input[type="radio"]:focus {
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.4);
+        }
+
+        /* Ensure responsive board scaling */
+        @media (max-width: 768px) {
+            .game-cell {
+                width: 35px;
+                height: 35px;
+                font-size: 1.3rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .game-cell {
+                width: 30px;
+                height: 30px;
+                font-size: 1.2rem;
+            }
+            /* .game-board-container {
+                padding: 10px;
+            } */ /* Removed as max-width: fit-content handles padding implicitly */
+            .game-header, .game-controls, .game-messages {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 p-4">
+    <div class="flex flex-col items-center justify-center p-4 bg-white rounded-xl shadow-lg max-w-lg mx-auto">
+        <h1 class="text-4xl font-extrabold text-blue-600 mb-6 tracking-tight">SOS Game</h1>
+
+        <div class="flex items-center justify-around w-full mb-6 text-xl font-semibold">
+            <div class="text-red-500 flex flex-col items-center">
+                Player 1: <span id="player1-score" class="text-3xl font-bold">0</span>
+            </div>
+            <div class="text-green-500 flex flex-col items-center">
+                Player 2: <span id="player2-score" class="text-3xl font-bold">0</span>
+            </div>
+        </div>
+
+        <div class="text-center mb-6">
+            <span class="text-gray-700 text-lg">Current Turn: </span>
+            <span id="current-player" class="player-turn-indicator text-2xl font-bold">Player 1</span>
+        </div>
+
+        <div class="flex items-center space-x-6 mb-6 p-3 bg-blue-50 rounded-lg shadow-sm">
+            <label class="inline-flex items-center text-lg font-medium text-gray-800 cursor-pointer">
+                <input type="radio" name="letter-choice" value="S" checked class="mr-2">
+                S
+            </label>
+            <label class="inline-flex items-center text-lg font-medium text-gray-800 cursor-pointer">
+                <input type="radio" name="letter-choice" value="O" class="mr-2">
+                O
+            </label>
+        </div>
+
+        <!-- New input for board size -->
+        <div class="flex items-center space-x-4 mb-6">
+            <label for="board-size" class="text-lg font-medium text-gray-800">Board Size (N x N):</label>
+            <input type="number" id="board-size" min="3" max="15" value="8"
+                   class="w-24 px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-center text-lg">
+            <button id="start-game-button" class="px-5 py-2 bg-green-600 text-white font-semibold rounded-lg shadow-md hover:bg-green-700 transition duration-300 ease-in-out transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-green-300">
+                Start New Game
+            </button>
+        </div>
+
+        <div id="game-board" class="game-board-container mb-6">
+            <!-- Game board will be rendered here by JavaScript -->
+        </div>
+
+        <p id="game-message" class="text-lg text-gray-700 font-medium h-8 mb-4 text-center"></p>
+
+        <button id="reset-button" class="px-8 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 transition duration-300 ease-in-out transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-blue-300">
+            Reset Current Game
+        </button>
+    </div>
+
+    <script>
+        // Global variables for the game state
+        let board;
+        let N = 8; // Default board size (N x N)
+        let currentPlayer = 1; // 1 for Player 1, 2 for Player 2
+        let scores = { player1: 0, player2: 0 };
+        let currentLetter = 'S'; // Default letter
+        let gameActive = true; // True if the game is ongoing
+        let totalMoves = 0; // Tracks number of moves made
+        let maxMoves = N * N; // Max moves possible before board is full
+
+        // DOM element references
+        const gameBoardElement = document.getElementById('game-board');
+        const player1ScoreElement = document.getElementById('player1-score');
+        const player2ScoreElement = document.getElementById('player2-score');
+        const currentPlayerElement = document.getElementById('current-player');
+        const resetButton = document.getElementById('reset-button');
+        const gameMessageElement = document.getElementById('game-message');
+        const letterChoiceRadios = document.querySelectorAll('input[name="letter-choice"]');
+        const boardSizeInput = document.getElementById('board-size');
+        const startGameButton = document.getElementById('start-game-button');
+
+        /**
+         * Initializes the game state and UI based on the current N value.
+         */
+        function initGame() {
+            board = Array(N).fill(null).map(() => Array(N).fill(''));
+            currentPlayer = 1;
+            scores = { player1: 0, player2: 0 };
+            currentLetter = 'S';
+            gameActive = true;
+            totalMoves = 0;
+            maxMoves = N * N; // Recalculate maxMoves based on new N
+
+            // Reset UI elements
+            gameMessageElement.textContent = '';
+            document.querySelector('input[value="S"]').checked = true; // Select 'S' by default
+
+            updateScoreDisplay();
+            updateTurnDisplay();
+            createBoard(); // Re-render the board
+        }
+
+        /**
+         * Dynamically creates the HTML game board based on the N value.
+         */
+        function createBoard() {
+            gameBoardElement.innerHTML = ''; // Clear existing board
+            // Set CSS grid columns for the game-board-container
+            gameBoardElement.style.gridTemplateColumns = `repeat(${N}, 1fr)`;
+            // Set a maximum width for the board based on cell size and N
+            // This ensures it doesn't stretch excessively on very large screens,
+            // while still allowing cells to scale down via media queries.
+            gameBoardElement.style.maxWidth = `${N * 40}px`; /* 40px per cell base */
+
+
+            for (let r = 0; r < N; r++) {
+                for (let c = 0; c < N; c++) {
+                    const cell = document.createElement('div');
+                    cell.classList.add('game-cell');
+                    // Removed dynamic cell.style.width/height calculation.
+                    // Relying on CSS for fixed/responsive sizing.
+                    // Add data attributes for row and column for easy access in click handler
+                    cell.dataset.row = r;
+                    cell.dataset.col = c;
+                    cell.addEventListener('click', () => handleCellClick(r, c));
+                    gameBoardElement.appendChild(cell);
+                }
+            }
+        }
+
+        /**
+         * Handles a click event on a game cell.
+         * @param {number} row - The row index of the clicked cell.
+         * @param {number} col - The column index of the clicked cell.
+         */
+        function handleCellClick(row, col) {
+            if (!gameActive || board[row][col] !== '') {
+                // If game is not active or cell is already filled, do nothing
+                return;
+            }
+
+            placeLetter(row, col, currentLetter);
+            totalMoves++;
+
+            // Check for SOS formations starting from the newly placed letter
+            const sosFound = checkForSOS(row, col);
+
+            // If no SOS was found by the current player, switch turn
+            if (!sosFound) {
+                switchTurn();
+            }
+
+            // Check if the board is full after the move
+            if (totalMoves === maxMoves) {
+                endGame();
+            }
+        }
+
+        /**
+         * Places a letter ('S' or 'O') on the board and updates the UI.
+         * @param {number} row - The row index.
+         * @param {number} col - The column index.
+         * @param {string} letter - The letter to place ('S' or 'O').
+         */
+        function placeLetter(row, col, letter) {
+            board[row][col] = letter; // Update internal board state
+            const cell = gameBoardElement.children[row * N + col]; // Get the corresponding DOM cell
+            cell.textContent = letter; // Update cell text
+            cell.classList.add('filled'); // Mark as filled
+            if (letter === 'S') {
+                cell.classList.add('s-char');
+            } else {
+                cell.classList.add('o-char');
+            }
+        }
+
+        /**
+         * Checks for "SOS" patterns around the given cell (row, col).
+         * This function will check horizontal, vertical, and both diagonal directions.
+         * If an SOS is found, it updates the score and highlights the cells.
+         * @param {number} r - The row index of the last placed letter.
+         * @param {number} c - The column index of the last placed letter.
+         * @returns {boolean} - True if at least one SOS was found, false otherwise.
+         */
+        function checkForSOS(r, c) {
+            let sosFound = false;
+            const currentLetterPlaced = board[r][c];
+
+            // Define all 8 directions: [deltaRow, deltaCol]
+            const directions = [
+                [0, 1], [0, -1],   // Horizontal
+                [1, 0], [-1, 0],   // Vertical
+                [1, 1], [-1, -1],  // Diagonal (top-left to bottom-right)
+                [1, -1], [-1, 1]   // Diagonal (top-right to bottom-left)
+            ];
+
+            // Check if current (r,c) is 'O' and it completes an SOS
+            if (currentLetterPlaced === 'O') {
+                for (let i = 0; i < directions.length / 2; i++) { // Only need to check 4 base directions
+                    const dr = directions[i][0];
+                    const dc = directions[i][1];
+
+                    // Check for S O S: S at (r-dr, c-dc), O at (r,c), S at (r+dr, c+dc)
+                    const prevR = r - dr;
+                    const prevC = c - dc;
+                    const nextR = r + dr;
+                    const nextC = c + dc;
+
+                    if (isValid(prevR, prevC) && isValid(nextR, nextC) &&
+                        board[prevR][prevC] === 'S' && board[nextR][nextC] === 'S') {
+                        awardPointAndHighlight(r, c, prevR, prevC, nextR, nextC);
+                        sosFound = true;
+                    }
+                }
+            } else if (currentLetterPlaced === 'S') {
+                // Check if current (r,c) is 'S' and it completes an SOS
+                // Case 1: S (at r,c) O S
+                for (let i = 0; i < directions.length; i++) {
+                    const dr = directions[i][0];
+                    const dc = directions[i][1];
+
+                    const oR = r + dr;
+                    const oC = c + dc;
+                    const sR = r + 2 * dr;
+                    const sC = c + 2 * dc;
+
+                    if (isValid(oR, oC) && isValid(sR, sC) &&
+                        board[oR][oC] === 'O' && board[sR][sC] === 'S') {
+                        awardPointAndHighlight(r, c, oR, oC, sR, sC);
+                        sosFound = true;
+                    }
+                }
+                // Case 2: S O S (at r,c) -- current S is the last S
+                for (let i = 0; i < directions.length; i++) {
+                    const dr = directions[i][0];
+                    const dc = directions[i][1];
+
+                    const oR = r - dr;
+                    const oC = c - dc;
+                    const sR = r - 2 * dr;
+                    const sC = c - 2 * dc;
+
+                    if (isValid(oR, oC) && isValid(sR, sC) &&
+                        board[oR][oC] === 'O' && board[sR][sC] === 'S') {
+                        awardPointAndHighlight(sR, sC, oR, oC, r, c); // Order for highlighting
+                        sosFound = true;
+                    }
+                }
+            }
+            return sosFound;
+        }
+
+        /**
+         * Helper function to check if coordinates are within board bounds.
+         * @param {number} r - Row index.
+         * @param {number} c - Column index.
+         * @returns {boolean} - True if valid, false otherwise.
+         */
+        function isValid(r, c) {
+            return r >= 0 && r < N && c >= 0 && c < N;
+        }
+
+        /**
+         * Awards a point to the current player and highlights the SOS sequence.
+         * @param {number} r1, c1 - Coordinates of the first S.
+         * @param {number} r2, c2 - Coordinates of the O.
+         * @param {number} r3, c3 - Coordinates of the second S.
+         */
+        function awardPointAndHighlight(r1, c1, r2, c2, r3, c3) {
+            if (currentPlayer === 1) {
+                scores.player1++;
+            } else {
+                scores.player2++;
+            }
+            updateScoreDisplay();
+            gameMessageElement.textContent = `Player ${currentPlayer} scored!`;
+
+            // Highlight the cells
+            const cellsToHighlight = [
+                gameBoardElement.children[r1 * N + c1],
+                gameBoardElement.children[r2 * N + c2],
+                gameBoardElement.children[r3 * N + c3]
+            ];
+
+            cellsToHighlight.forEach(cell => cell.classList.add('highlight-sos'));
+
+            // Remove highlight after a short delay
+            setTimeout(() => {
+                cellsToHighlight.forEach(cell => cell.classList.remove('highlight-sos'));
+                gameMessageElement.textContent = ''; // Clear message after highlight
+            }, 1000); // Highlight for 1 second
+        }
+
+
+        /**
+         * Switches the current player's turn.
+         */
+        function switchTurn() {
+            currentPlayer = currentPlayer === 1 ? 2 : 1;
+            updateTurnDisplay();
+        }
+
+        /**
+         * Updates the score display in the UI.
+         */
+        function updateScoreDisplay() {
+            player1ScoreElement.textContent = scores.player1;
+            player2ScoreElement.textContent = scores.player2;
+        }
+
+        /**
+         * Updates the current player turn display in the UI.
+         */
+        function updateTurnDisplay() {
+            currentPlayerElement.textContent = `Player ${currentPlayer}`;
+            if (currentPlayer === 1) {
+                currentPlayerElement.classList.remove('player2');
+                currentPlayerElement.classList.add('player1');
+            } else {
+                currentPlayerElement.classList.remove('player1');
+                currentPlayerElement.classList.add('player2');
+            }
+        }
+
+        /**
+         * Ends the game and displays the winner or a draw message.
+         */
+        function endGame() {
+            gameActive = false;
+            let message = '';
+            if (scores.player1 > scores.player2) {
+                message = 'Player 1 wins!';
+            } else if (scores.player2 > scores.player1) {
+                message = 'Player 2 wins!';
+            } else {
+                message = "It's a draw!";
+            }
+            gameMessageElement.textContent = `Game Over! ${message}`;
+        }
+
+        /**
+         * Resets the game to its initial state.
+         */
+        function resetGame() {
+            initGame();
+        }
+
+        /**
+         * Starts a new game with the user-defined board size.
+         */
+        function startNewGameFromInput() {
+            const newN = parseInt(boardSizeInput.value);
+            if (newN >= 3 && newN <= 15) { // Enforce min/max for board size
+                N = newN;
+                initGame();
+            } else {
+                gameMessageElement.textContent = "Board size must be between 3 and 15!";
+                setTimeout(() => gameMessageElement.textContent = '', 2000);
+            }
+        }
+
+        // Event Listeners
+        resetButton.addEventListener('click', resetGame);
+        startGameButton.addEventListener('click', startNewGameFromInput);
+
+        letterChoiceRadios.forEach(radio => {
+            radio.addEventListener('change', (event) => {
+                currentLetter = event.target.value;
+                gameMessageElement.textContent = `You selected: ${currentLetter}`;
+                setTimeout(() => {
+                    gameMessageElement.textContent = '';
+                }, 1000); // Clear message after 1 second
+            });
+        });
+
+        // Initialize the game when the window loads
+        window.onload = initGame;
+    </script>
+</body>
+</html>
